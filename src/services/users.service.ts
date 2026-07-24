@@ -120,9 +120,7 @@ export class UsersService {
       email,
       name: input.name,
       phone: input.phone ?? undefined,
-      city: input.city ?? undefined,
       avatarColor: input.avatarColor,
-      plan: input.plan,
       role: "ADMIN",
       passwordHash,
     });
