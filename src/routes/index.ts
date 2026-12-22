@@ -16,6 +16,7 @@ import vatSlabsRoutes from "./vat-slabs.routes";
 import funnelEventsRoutes from "./funnel-events.routes";
 import reportSharesRoutes from "./report-shares.routes";
 import adminsRoutes from "./admins.routes";
+import propertyDataProviderRoutes from "./property-data-provider.routes";
 
 export default async function routes(app: FastifyInstance) {
   await app.register(healthRoutes);
@@ -27,6 +28,7 @@ export default async function routes(app: FastifyInstance) {
   await app.register(userAddressSearchesRoutes, { prefix: "/address-searches" });
   await app.register(userReportArtifactsRoutes, { prefix: "/report-artifacts" });
   await app.register(kadasterDashboardRoutes, { prefix: "/kadaster-dashboard" });
+  await app.register(propertyDataProviderRoutes, { prefix: "/property-data" });
   await app.register(reportPriceSettingsRoutes, { prefix: "/report-prices" });
   await app.register(vatSlabsRoutes, { prefix: "/vat-slabs" });
   await app.register(reportSharesRoutes, { prefix: "/report-shares" });

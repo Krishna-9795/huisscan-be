@@ -56,6 +56,52 @@ PUBLIC_APP_URL="https://your-domain.com"
 PUBLIC_API_URL="https://your-domain.com"
 ```
 
+### URL rules for staging and production
+
+Keep `FRONTEND_URL`, `PUBLIC_APP_URL`, and `PUBLIC_API_URL` as origins only.
+Do not append `/api/v1`: Fastify adds `API_PREFIX` once.
+
+For a same-domain deployment, all three can be the same environment domain:
+
+```env
+# staging
+FRONTEND_URL="https://staging.huisvalue.com"
+PUBLIC_APP_URL="https://staging.huisvalue.com"
+PUBLIC_API_URL="https://staging.huisvalue.com"
+
+# production uses the corresponding production domain.
+```
+
+If frontend and backend use separate domains, set `FRONTEND_URL` to the
+frontend origin and `PUBLIC_API_URL` to the public backend origin. Add any
+additional permitted frontend origins to `FRONTEND_URLS` as a comma-separated
+list. The frontend's server-only `HUISVALUE_BACKEND_URL` must point to this
+Fastify service (or its private network address). It must not include `/api/v1`.
+
+`MATRIXIAN_API_KEY` and `MATRIXIAN_API_BASE_URL` belong only in this backend
+environment. Never add either to a frontend or `NEXT_PUBLIC_` variable.
+
+### Deploy the property routes while keeping sample reports enabled
+
+Keep `SAMPLE_DATA=true` in the Amplify frontend environment. On this backend,
+keep `MATRIXIAN_LIVE_CALLS_ENABLED=false` and `KADASTER_LIVE_CALLS_ENABLED=false`.
+Both live-call switches default to false when omitted. BAG eligibility still
+uses the free PDOK service and persists its result in PostgreSQL.
+
+After pulling the backend commit, run from the backend directory:
+
+```bash
+npm ci
+npm run db:deploy
+npm run build
+pm2 restart huiscan-be --update-env
+```
+
+The property-ingestion migration must be applied before the updated eligibility
+route is served. `SAMPLE_DATA` is read by Next.js, not by Fastify; do not enable
+live Matrixian calls to make address validation work. If an internal token is
+configured, use the same `PROPERTY_DATA_INTERNAL_TOKEN` in both services.
+
 Generate a strong JWT secret:
 
 ```bash

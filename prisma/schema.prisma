@@ -47,6 +47,7 @@ enum BuyingStage {
 
 enum PropertyDataSource {
   KADASTER
+  MATRIXIAN
   PDOK
   EP_ONLINE
   WOZ
@@ -78,26 +79,33 @@ enum ValuationConfidence {
   LOW
 }
 
+enum PropertyReportRunStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
 model User {
-  id              Int                  @id @default(autoincrement())
-  email           String               @unique
-  name            String?
-  phone           String?
-  city            String?
-  avatarColor     String               @default("brand")
-  passwordHash    String?
-  role            UserRole             @default(USER)
-  plan            SubscriptionPlan     @default(FREE)
-  emailVerified   DateTime?
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
-  preferences     UserPreference?
-  sessions        Session[]
-  savedReports    SavedReport[]
-  invoices        Invoice[]
-  reportPayments  ReportPayment[]
-  reportArtifacts UserReportArtifact[]
-  addressSearches UserAddressSearch[]
+  id                 Int                  @id @default(autoincrement())
+  email              String               @unique
+  name               String?
+  phone              String?
+  city               String?
+  avatarColor        String               @default("brand")
+  passwordHash       String?
+  role               UserRole             @default(USER)
+  plan               SubscriptionPlan     @default(FREE)
+  emailVerified      DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  preferences        UserPreference?
+  sessions           Session[]
+  savedReports       SavedReport[]
+  invoices           Invoice[]
+  reportPayments     ReportPayment[]
+  reportArtifacts    UserReportArtifact[]
+  addressSearches    UserAddressSearch[]
+  propertyReportRuns PropertyReportRun[]
 
   @@map("users")
 }
@@ -182,27 +190,28 @@ model Invoice {
 }
 
 model ReportPayment {
-  id              Int                  @id @default(autoincrement())
-  userId          Int?
-  invoiceId       Int?                 @unique
-  molliePaymentId String               @unique
-  checkoutToken   String               @unique
-  reportType      String
-  reportId        String
-  address         String?
-  amountCents     Int
-  currency        String               @default("EUR")
-  status          String
-  checkoutUrl     String?
-  returnTo        String?
-  metadata        Json?
-  paidAt          DateTime?
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
-  user            User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
-  invoice         Invoice?             @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  artifacts       UserReportArtifact[]
-  addressSearches UserAddressSearch[]
+  id                 Int                  @id @default(autoincrement())
+  userId             Int?
+  invoiceId          Int?                 @unique
+  molliePaymentId    String               @unique
+  checkoutToken      String               @unique
+  reportType         String
+  reportId           String
+  address            String?
+  amountCents        Int
+  currency           String               @default("EUR")
+  status             String
+  checkoutUrl        String?
+  returnTo           String?
+  metadata           Json?
+  paidAt             DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  user               User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  invoice            Invoice?             @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  artifacts          UserReportArtifact[]
+  addressSearches    UserAddressSearch[]
+  propertyReportRuns PropertyReportRun[]
 
   @@index([userId])
   @@index([reportType, reportId])
@@ -321,35 +330,37 @@ model UserAddressSearch {
 }
 
 model Property {
-  id                      Int                              @id @default(autoincrement())
-  addressKey              String                           @unique @map("address_key")
-  displayAddress          String                           @map("display_address")
-  street                  String?
-  houseNumber             String?                          @map("house_number")
-  houseLetter             String?                          @map("house_letter")
-  houseNumberAddition     String?                          @map("house_number_addition")
-  postcode                String?
-  city                    String?
-  municipality            String?
-  bagVboId                String?                          @unique @map("bag_vbo_id")
-  bagPandId               String?                          @map("bag_pand_id")
-  bagNummeraanduidingId   String?                          @map("bag_nummeraanduiding_id")
-  kadasterNumber          String?                          @map("kadaster_number")
-  latitude                Decimal?                         @db.Decimal(10, 7)
-  longitude               Decimal?                         @db.Decimal(10, 7)
-  createdAt               DateTime                         @default(now()) @map("created_at")
-  updatedAt               DateTime                         @updatedAt @map("updated_at")
-  currentFact             PropertyCurrentFact?
-  sourceCalls             PropertySourceCall[]
-  sourceSnapshots         PropertySourceSnapshot[]
-  factSnapshots           PropertyFactSnapshot[]
-  saleSnapshots           PropertySaleSnapshot[]
-  ownershipSnapshots      PropertyOwnershipSnapshot[]
-  ownershipRightSnapshots PropertyOwnershipRightSnapshot[]
-  energyLabelSnapshots    PropertyEnergyLabelSnapshot[]
-  wozValueSnapshots       PropertyWozValueSnapshot[]
-  valuationSnapshots      PropertyValuationSnapshot[]
-  comparableSaleSnapshots PropertyComparableSaleSnapshot[]
+  id                       Int                               @id @default(autoincrement())
+  addressKey               String                            @unique @map("address_key")
+  displayAddress           String                            @map("display_address")
+  street                   String?
+  houseNumber              String?                           @map("house_number")
+  houseLetter              String?                           @map("house_letter")
+  houseNumberAddition      String?                           @map("house_number_addition")
+  postcode                 String?
+  city                     String?
+  municipality             String?
+  bagVboId                 String?                           @unique @map("bag_vbo_id")
+  bagPandId                String?                           @map("bag_pand_id")
+  bagNummeraanduidingId    String?                           @map("bag_nummeraanduiding_id")
+  kadasterNumber           String?                           @map("kadaster_number")
+  latitude                 Decimal?                          @db.Decimal(10, 7)
+  longitude                Decimal?                          @db.Decimal(10, 7)
+  createdAt                DateTime                          @default(now()) @map("created_at")
+  updatedAt                DateTime                          @updatedAt @map("updated_at")
+  currentFact              PropertyCurrentFact?
+  sourceCalls              PropertySourceCall[]
+  sourceSnapshots          PropertySourceSnapshot[]
+  factSnapshots            PropertyFactSnapshot[]
+  saleSnapshots            PropertySaleSnapshot[]
+  ownershipSnapshots       PropertyOwnershipSnapshot[]
+  ownershipRightSnapshots  PropertyOwnershipRightSnapshot[]
+  energyLabelSnapshots     PropertyEnergyLabelSnapshot[]
+  wozValueSnapshots        PropertyWozValueSnapshot[]
+  valuationSnapshots       PropertyValuationSnapshot[]
+  marketStatisticSnapshots PropertyMarketStatisticSnapshot[]
+  comparableSaleSnapshots  PropertyComparableSaleSnapshot[]
+  reportRuns               PropertyReportRun[]
 
   @@index([postcode])
   @@index([city])
@@ -416,56 +427,66 @@ model PostalCodeSnapshot {
 }
 
 model PropertySourceCall {
-  id                      Int                              @id @default(autoincrement())
-  propertyId              Int                              @map("property_id")
-  source                  PropertyDataSource
-  sourceProduct           String                           @map("source_product")
-  callType                PropertySourceCallType           @map("call_type")
-  status                  PropertySourceCallStatus
-  costCents               Int?                             @map("cost_cents")
-  currency                String                           @default("EUR")
-  requestedAt             DateTime                         @default(now()) @map("requested_at")
-  completedAt             DateTime?                        @map("completed_at")
-  requestHash             String?                          @map("request_hash")
-  responseHash            String?                          @map("response_hash")
-  metadata                Json?
-  createdAt               DateTime                         @default(now()) @map("created_at")
-  updatedAt               DateTime                         @updatedAt @map("updated_at")
-  property                Property                         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  sourceSnapshot          PropertySourceSnapshot?
-  currentFacts            PropertyCurrentFact[]            @relation("PropertyCurrentFactSourceCall")
-  factSnapshots           PropertyFactSnapshot[]
-  saleSnapshots           PropertySaleSnapshot[]
-  ownershipSnapshots      PropertyOwnershipSnapshot[]
-  ownershipRightSnapshots PropertyOwnershipRightSnapshot[]
-  energyLabelSnapshots    PropertyEnergyLabelSnapshot[]
-  wozValueSnapshots       PropertyWozValueSnapshot[]
-  valuationSnapshots      PropertyValuationSnapshot[]
-  comparableSaleSnapshots PropertyComparableSaleSnapshot[]
+  id                       Int                               @id @default(autoincrement())
+  propertyId               Int                               @map("property_id")
+  source                   PropertyDataSource
+  sourceProduct            String                            @map("source_product")
+  callType                 PropertySourceCallType            @map("call_type")
+  status                   PropertySourceCallStatus
+  costCents                Int?                              @map("cost_cents")
+  currency                 String                            @default("EUR")
+  requestedAt              DateTime                          @default(now()) @map("requested_at")
+  completedAt              DateTime?                         @map("completed_at")
+  providerRequestId        String?                           @map("provider_request_id")
+  requestPayload           Json?                             @map("request_payload")
+  requestHash              String?                           @map("request_hash")
+  responseHash             String?                           @map("response_hash")
+  latencyMs                Int?                              @map("latency_ms")
+  expiresAt                DateTime?                         @map("expires_at")
+  metadata                 Json?
+  createdAt                DateTime                          @default(now()) @map("created_at")
+  updatedAt                DateTime                          @updatedAt @map("updated_at")
+  property                 Property                          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  sourceSnapshot           PropertySourceSnapshot?
+  currentFacts             PropertyCurrentFact[]             @relation("PropertyCurrentFactSourceCall")
+  factSnapshots            PropertyFactSnapshot[]
+  saleSnapshots            PropertySaleSnapshot[]
+  ownershipSnapshots       PropertyOwnershipSnapshot[]
+  ownershipRightSnapshots  PropertyOwnershipRightSnapshot[]
+  energyLabelSnapshots     PropertyEnergyLabelSnapshot[]
+  wozValueSnapshots        PropertyWozValueSnapshot[]
+  valuationSnapshots       PropertyValuationSnapshot[]
+  marketStatisticSnapshots PropertyMarketStatisticSnapshot[]
+  comparableSaleSnapshots  PropertyComparableSaleSnapshot[]
+  reportRunLinks           PropertyReportRunSourceCall[]
 
   @@index([propertyId])
   @@index([source, sourceProduct])
   @@index([callType])
   @@index([status])
   @@index([requestedAt])
+  @@index([providerRequestId])
+  @@index([expiresAt])
   @@map("property_source_calls")
 }
 
 model PropertySourceSnapshot {
-  id                Int                @id @default(autoincrement())
-  propertyId        Int                @map("property_id")
-  sourceCallId      Int                @unique @map("source_call_id")
-  source            PropertyDataSource
-  sourceProduct     String             @map("source_product")
-  rawPayload        Json               @map("raw_payload")
-  normalizedPayload Json?              @map("normalized_payload")
-  responseHash      String?            @map("response_hash")
-  normalizedHash    String?            @map("normalized_hash")
-  fetchedAt         DateTime           @default(now()) @map("fetched_at")
-  createdAt         DateTime           @default(now()) @map("created_at")
-  updatedAt         DateTime           @updatedAt @map("updated_at")
-  property          Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  sourceCall        PropertySourceCall @relation(fields: [sourceCallId], references: [id], onDelete: Cascade)
+  id                    Int                @id @default(autoincrement())
+  propertyId            Int                @map("property_id")
+  sourceCallId          Int                @unique @map("source_call_id")
+  source                PropertyDataSource
+  sourceProduct         String             @map("source_product")
+  rawPayload            Json               @map("raw_payload")
+  normalizedPayload     Json?              @map("normalized_payload")
+  responseHash          String?            @map("response_hash")
+  normalizedHash        String?            @map("normalized_hash")
+  containsSensitiveData Boolean            @default(false) @map("contains_sensitive_data")
+  redactionVersion      String?            @map("redaction_version")
+  fetchedAt             DateTime           @default(now()) @map("fetched_at")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+  property              Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  sourceCall            PropertySourceCall @relation(fields: [sourceCallId], references: [id], onDelete: Cascade)
 
   @@index([propertyId, fetchedAt])
   @@index([source, sourceProduct])
@@ -475,30 +496,36 @@ model PropertySourceSnapshot {
 }
 
 model PropertyCurrentFact {
-  id                  Int                  @id @default(autoincrement())
-  propertyId          Int                  @unique @map("property_id")
-  lastSourceCallId    Int?                 @map("last_source_call_id")
-  livingAreaM2        Int?                 @map("living_area_m2")
-  plotAreaM2          Int?                 @map("plot_area_m2")
-  buildYear           Int?                 @map("build_year")
-  propertyType        String?              @map("property_type")
-  usagePurpose        String?              @map("usage_purpose")
-  energyLabel         String?              @map("energy_label")
-  lastSalePriceEur    Int?                 @map("last_sale_price_eur")
-  lastSaleDate        DateTime?            @map("last_sale_date")
-  ownershipOwnerType  String?              @map("ownership_owner_type")
-  ownerShareCount     Int?                 @map("owner_share_count")
-  hasActiveMortgage   Boolean?             @map("has_active_mortgage")
-  hasLegalEncumbrance Boolean?             @map("has_legal_encumbrance")
-  kadasterNumber      String?              @map("kadaster_number")
-  estimatedValueEur   Int?                 @map("estimated_value_eur")
-  valuationConfidence ValuationConfidence? @map("valuation_confidence")
-  dataHash            String?              @map("data_hash")
-  lastRefreshedAt     DateTime?            @map("last_refreshed_at")
-  createdAt           DateTime             @default(now()) @map("created_at")
-  updatedAt           DateTime             @updatedAt @map("updated_at")
-  property            Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  lastSourceCall      PropertySourceCall?  @relation("PropertyCurrentFactSourceCall", fields: [lastSourceCallId], references: [id], onDelete: SetNull)
+  id                    Int                  @id @default(autoincrement())
+  propertyId            Int                  @unique @map("property_id")
+  lastSourceCallId      Int?                 @map("last_source_call_id")
+  livingAreaM2          Int?                 @map("living_area_m2")
+  plotAreaM2            Int?                 @map("plot_area_m2")
+  volumeM3              Int?                 @map("volume_m3")
+  buildYear             Int?                 @map("build_year")
+  propertyType          String?              @map("property_type")
+  usagePurpose          String?              @map("usage_purpose")
+  roomCount             Int?                 @map("room_count")
+  bedroomCount          Int?                 @map("bedroom_count")
+  bathroomCount         Int?                 @map("bathroom_count")
+  isMonument            Boolean?             @map("is_monument")
+  energyLabel           String?              @map("energy_label")
+  energyLabelValidUntil DateTime?            @map("energy_label_valid_until")
+  lastSalePriceEur      Int?                 @map("last_sale_price_eur")
+  lastSaleDate          DateTime?            @map("last_sale_date")
+  ownershipOwnerType    String?              @map("ownership_owner_type")
+  ownerShareCount       Int?                 @map("owner_share_count")
+  hasActiveMortgage     Boolean?             @map("has_active_mortgage")
+  hasLegalEncumbrance   Boolean?             @map("has_legal_encumbrance")
+  kadasterNumber        String?              @map("kadaster_number")
+  estimatedValueEur     Int?                 @map("estimated_value_eur")
+  valuationConfidence   ValuationConfidence? @map("valuation_confidence")
+  dataHash              String?              @map("data_hash")
+  lastRefreshedAt       DateTime?            @map("last_refreshed_at")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  updatedAt             DateTime             @updatedAt @map("updated_at")
+  property              Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  lastSourceCall        PropertySourceCall?  @relation("PropertyCurrentFactSourceCall", fields: [lastSourceCallId], references: [id], onDelete: SetNull)
 
   @@index([lastSourceCallId])
   @@index([lastRefreshedAt])
@@ -511,9 +538,14 @@ model PropertyFactSnapshot {
   sourceCallId   Int                @map("source_call_id")
   livingAreaM2   Int?               @map("living_area_m2")
   plotAreaM2     Int?               @map("plot_area_m2")
+  volumeM3       Int?               @map("volume_m3")
   buildYear      Int?               @map("build_year")
   propertyType   String?            @map("property_type")
   usagePurpose   String?            @map("usage_purpose")
+  roomCount      Int?               @map("room_count")
+  bedroomCount   Int?               @map("bedroom_count")
+  bathroomCount  Int?               @map("bathroom_count")
+  isMonument     Boolean?           @map("is_monument")
   bagVboStatus   String?            @map("bag_vbo_status")
   bagPandStatus  String?            @map("bag_pand_status")
   normalizedHash String             @map("normalized_hash")
@@ -536,6 +568,8 @@ model PropertySaleSnapshot {
   saleDate           DateTime?               @map("sale_date")
   saleYear           Int?                    @map("sale_year")
   salePriceEur       Int?                    @map("sale_price_eur")
+  indexedPriceEur    Int?                    @map("indexed_price_eur")
+  indexedAt          DateTime?               @map("indexed_at")
   pricePerSqmEur     Int?                    @map("price_per_sqm_eur")
   surfaceAreaM2      Int?                    @map("surface_area_m2")
   transactionType    PropertyTransactionType @default(SALE) @map("transaction_type")
@@ -654,14 +688,19 @@ model PropertyValuationSnapshot {
   id                      Int                              @id @default(autoincrement())
   propertyId              Int                              @map("property_id")
   sourceCallId            Int                              @map("source_call_id")
-  estimatedValueEur       Int                              @map("estimated_value_eur")
-  valueLowEur             Int                              @map("value_low_eur")
-  valueHighEur            Int                              @map("value_high_eur")
-  confidence              ValuationConfidence
-  pricePerSqmEur          Int                              @map("price_per_sqm_eur")
+  estimatedValueEur       Int?                             @map("estimated_value_eur")
+  valueLowEur             Int?                             @map("value_low_eur")
+  valueHighEur            Int?                             @map("value_high_eur")
+  confidence              ValuationConfidence?
+  confidenceClass         Int?                             @map("confidence_class")
+  accuracyPercent         Decimal?                         @map("accuracy_percent") @db.Decimal(5, 2)
+  pricePerSqmEur          Int?                             @map("price_per_sqm_eur")
+  weightedValueEur        Int?                             @map("weighted_value_eur")
+  indexedPriceEur         Int?                             @map("indexed_price_eur")
+  valuationDate           DateTime?                        @map("valuation_date")
   lastSalePriceEur        Int?                             @map("last_sale_price_eur")
   lastSaleDate            DateTime?                        @map("last_sale_date")
-  methodology             String
+  methodology             String?
   comparablesUsed         Int                              @default(0) @map("comparables_used")
   modelVersion            String?                          @map("model_version")
   inputHash               String?                          @map("input_hash")
@@ -680,29 +719,96 @@ model PropertyValuationSnapshot {
 }
 
 model PropertyComparableSaleSnapshot {
-  id                  Int                        @id @default(autoincrement())
-  propertyId          Int                        @map("property_id")
-  sourceCallId        Int                        @map("source_call_id")
-  valuationSnapshotId Int?                       @map("valuation_snapshot_id")
-  address             String
-  distanceMeters      Int?                       @map("distance_meters")
-  saleDate            DateTime?                  @map("sale_date")
-  salePriceEur        Int?                       @map("sale_price_eur")
-  surfaceAreaM2       Int?                       @map("surface_area_m2")
-  pricePerSqmEur      Int?                       @map("price_per_sqm_eur")
-  buildYear           Int?                       @map("build_year")
-  similarityScore     Decimal?                   @map("similarity_score") @db.Decimal(5, 2)
-  normalizedHash      String                     @map("normalized_hash")
-  fetchedAt           DateTime                   @default(now()) @map("fetched_at")
-  createdAt           DateTime                   @default(now()) @map("created_at")
-  updatedAt           DateTime                   @updatedAt @map("updated_at")
-  property            Property                   @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  sourceCall          PropertySourceCall         @relation(fields: [sourceCallId], references: [id], onDelete: Cascade)
-  valuationSnapshot   PropertyValuationSnapshot? @relation(fields: [valuationSnapshotId], references: [id], onDelete: SetNull)
+  id                              Int                        @id @default(autoincrement())
+  propertyId                      Int                        @map("property_id")
+  sourceCallId                    Int                        @map("source_call_id")
+  valuationSnapshotId             Int?                       @map("valuation_snapshot_id")
+  address                         String
+  comparableBagNummeraanduidingId String?                    @map("comparable_bag_nummeraanduiding_id")
+  postcode                        String?
+  city                            String?
+  distanceMeters                  Int?                       @map("distance_meters")
+  saleDate                        DateTime?                  @map("sale_date")
+  salePriceEur                    Int?                       @map("sale_price_eur")
+  indexedPriceEur                 Int?                       @map("indexed_price_eur")
+  surfaceAreaM2                   Int?                       @map("surface_area_m2")
+  plotAreaM2                      Int?                       @map("plot_area_m2")
+  volumeM3                        Int?                       @map("volume_m3")
+  pricePerSqmEur                  Int?                       @map("price_per_sqm_eur")
+  buildYear                       Int?                       @map("build_year")
+  propertyType                    String?                    @map("property_type")
+  energyLabel                     String?                    @map("energy_label")
+  similarityScore                 Decimal?                   @map("similarity_score") @db.Decimal(5, 2)
+  normalizedHash                  String                     @map("normalized_hash")
+  fetchedAt                       DateTime                   @default(now()) @map("fetched_at")
+  createdAt                       DateTime                   @default(now()) @map("created_at")
+  updatedAt                       DateTime                   @updatedAt @map("updated_at")
+  property                        Property                   @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  sourceCall                      PropertySourceCall         @relation(fields: [sourceCallId], references: [id], onDelete: Cascade)
+  valuationSnapshot               PropertyValuationSnapshot? @relation(fields: [valuationSnapshotId], references: [id], onDelete: SetNull)
 
   @@index([propertyId, fetchedAt])
   @@index([sourceCallId])
   @@index([valuationSnapshotId])
   @@index([normalizedHash])
   @@map("property_comparable_sale_snapshots")
+}
+
+model PropertyMarketStatisticSnapshot {
+  id                        Int                @id @default(autoincrement())
+  propertyId                Int                @map("property_id")
+  sourceCallId              Int                @map("source_call_id")
+  postcodeAllTypesMedianEur Int?               @map("postcode_all_types_median_eur")
+  postcodeSameTypeMedianEur Int?               @map("postcode_same_type_median_eur")
+  streetAllTypesMedianEur   Int?               @map("street_all_types_median_eur")
+  streetSameTypeMedianEur   Int?               @map("street_same_type_median_eur")
+  normalizedHash            String             @map("normalized_hash")
+  fetchedAt                 DateTime           @default(now()) @map("fetched_at")
+  createdAt                 DateTime           @default(now()) @map("created_at")
+  updatedAt                 DateTime           @updatedAt @map("updated_at")
+  property                  Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  sourceCall                PropertySourceCall @relation(fields: [sourceCallId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, fetchedAt])
+  @@index([sourceCallId])
+  @@index([normalizedHash])
+  @@map("property_market_statistic_snapshots")
+}
+
+model PropertyReportRun {
+  id              Int                           @id @default(autoincrement())
+  propertyId      Int                           @map("property_id")
+  userId          Int?                          @map("user_id")
+  reportPaymentId Int?                          @map("report_payment_id")
+  reportType      String                        @map("report_type")
+  status          PropertyReportRunStatus       @default(PENDING)
+  reportVersion   String?                       @map("report_version")
+  reportPayload   Json?                         @map("report_payload")
+  requestedAt     DateTime                      @default(now()) @map("requested_at")
+  completedAt     DateTime?                     @map("completed_at")
+  createdAt       DateTime                      @default(now()) @map("created_at")
+  updatedAt       DateTime                      @updatedAt @map("updated_at")
+  property        Property                      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user            User?                         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reportPayment   ReportPayment?                @relation(fields: [reportPaymentId], references: [id], onDelete: SetNull)
+  sourceCallLinks PropertyReportRunSourceCall[]
+
+  @@index([propertyId, requestedAt])
+  @@index([userId])
+  @@index([reportPaymentId])
+  @@index([reportType, status])
+  @@map("property_report_runs")
+}
+
+model PropertyReportRunSourceCall {
+  id           Int                @id @default(autoincrement())
+  reportRunId  Int                @map("report_run_id")
+  sourceCallId Int                @map("source_call_id")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  reportRun    PropertyReportRun  @relation(fields: [reportRunId], references: [id], onDelete: Cascade)
+  sourceCall   PropertySourceCall @relation(fields: [sourceCallId], references: [id], onDelete: Restrict)
+
+  @@unique([reportRunId, sourceCallId])
+  @@index([sourceCallId])
+  @@map("property_report_run_source_calls")
 }

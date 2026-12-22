@@ -42,6 +42,20 @@ const envSchema = z
     KADASTER_ALLOWED_ADDRESSES: z
       .string()
       .default("Muiderbos 1, 2134 SM, Hoofddorp"),
+    // Provider selection is explicit and Matrixian calls stay opt-in. The API
+    // key is intentionally server-only; never use a NEXT_PUBLIC_/VITE_ name.
+    PROPERTY_DATA_PROVIDER: z.enum(["matrixian", "kadaster"]).default("matrixian"),
+    MATRIXIAN_API_BASE_URL: z.string().url().default("https://api.matrixian.com"),
+    MATRIXIAN_API_KEY: z.string().min(1).optional(),
+    MATRIXIAN_LIVE_CALLS_ENABLED: booleanFromEnv.default(false),
+    // Contract default from the supplied Matrixian documentation. Keep it
+    // configurable so a revised commercial agreement needs no code change.
+    MATRIXIAN_HOMEVALUE_COST_CENTS: z.coerce.number().int().min(0).default(900),
+    MATRIXIAN_HOMEVALUE_CACHE_DAYS: z.coerce.number().int().positive().default(30),
+    // Both prices must be configured before live Last Sale Report traffic is enabled.
+    MATRIXIAN_TRANSACTIONS_OBJECT_COST_CENTS: z.coerce.number().int().min(0).optional(),
+    MATRIXIAN_TRANSACTIONS_DETAIL_COST_CENTS: z.coerce.number().int().min(0).optional(),
+    PROPERTY_DATA_INTERNAL_TOKEN: z.string().min(24).optional(),
     MOLLIE_API_KEY: z.string().min(1).optional(),
     MOLLIE_TEST_API_KEY: z.string().min(1).optional(),
     AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
@@ -72,6 +86,26 @@ const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ["PUBLIC_API_URL"],
         message: "PUBLIC_API_URL cannot be localhost outside development",
+      });
+    }
+
+    if (env.MATRIXIAN_LIVE_CALLS_ENABLED && !env.PROPERTY_DATA_INTERNAL_TOKEN) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["PROPERTY_DATA_INTERNAL_TOKEN"],
+        message: "PROPERTY_DATA_INTERNAL_TOKEN is required when Matrixian live calls are enabled",
+      });
+    }
+
+    if (
+      env.MATRIXIAN_LIVE_CALLS_ENABLED &&
+      (env.MATRIXIAN_TRANSACTIONS_OBJECT_COST_CENTS === undefined ||
+        env.MATRIXIAN_TRANSACTIONS_DETAIL_COST_CENTS === undefined)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["MATRIXIAN_TRANSACTIONS_OBJECT_COST_CENTS"],
+        message: "Both Matrixian transaction endpoint costs are required when Matrixian live calls are enabled",
       });
     }
   });
