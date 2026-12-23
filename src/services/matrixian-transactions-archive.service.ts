@@ -12,6 +12,7 @@ import type {
   MatrixianTransactionLookup,
   MatrixianTransactionSnapshot,
 } from "../types/matrixian-transaction";
+import { env } from "../config/env";
 
 export type ArchiveMatrixianTransactionsInput = {
   lookup: MatrixianTransactionLookup;
@@ -55,6 +56,7 @@ export class MatrixianTransactionsArchiveService {
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "");
     const completedAt = new Date();
+    const expiresAt = new Date(completedAt.getTime() + env.MATRIXIAN_TRANSACTIONS_CACHE_DAYS * 86_400_000);
     const transportDate = date(transaction.transportDate);
     const listResponseHash = hash(input.rawListResponse);
     const detailResponseHash = hash(input.rawDetailResponse);
@@ -95,6 +97,7 @@ export class MatrixianTransactionsArchiveService {
           status: PropertySourceCallStatus.SUCCESS,
           costCents: input.listCostCents,
           completedAt,
+          expiresAt,
           providerRequestId: input.listProviderRequestId,
           requestPayload: json(input.lookup),
           requestHash: hash(input.lookup),
@@ -125,6 +128,7 @@ export class MatrixianTransactionsArchiveService {
           status: PropertySourceCallStatus.SUCCESS,
           costCents: input.detailCostCents,
           completedAt,
+          expiresAt,
           providerRequestId: input.detailProviderRequestId,
           requestPayload: json({ transactionId: transaction.transactionId }),
           requestHash: hash({ transactionId: transaction.transactionId }),

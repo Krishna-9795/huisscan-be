@@ -52,6 +52,7 @@ const envSchema = z
     // configurable so a revised commercial agreement needs no code change.
     MATRIXIAN_HOMEVALUE_COST_CENTS: z.coerce.number().int().min(0).default(900),
     MATRIXIAN_HOMEVALUE_CACHE_DAYS: z.coerce.number().int().positive().default(30),
+    MATRIXIAN_TRANSACTIONS_CACHE_DAYS: z.coerce.number().int().positive().default(30),
     // Both prices must be configured before live Last Sale Report traffic is enabled.
     MATRIXIAN_TRANSACTIONS_OBJECT_COST_CENTS: z.coerce.number().int().min(0).optional(),
     MATRIXIAN_TRANSACTIONS_DETAIL_COST_CENTS: z.coerce.number().int().min(0).optional(),
@@ -94,6 +95,14 @@ const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ["PROPERTY_DATA_INTERNAL_TOKEN"],
         message: "PROPERTY_DATA_INTERNAL_TOKEN is required when Matrixian live calls are enabled",
+      });
+    }
+
+    if (env.MATRIXIAN_LIVE_CALLS_ENABLED && !env.MATRIXIAN_API_KEY) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["MATRIXIAN_API_KEY"],
+        message: "MATRIXIAN_API_KEY is required when Matrixian live calls are enabled",
       });
     }
 

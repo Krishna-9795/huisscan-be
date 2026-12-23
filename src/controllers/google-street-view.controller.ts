@@ -3,7 +3,7 @@ import { FastifyReply, FastifyRequest } from "fastify";
 import { env } from "../config/env";
 import { successResponse } from "../helpers/response";
 import { googleStreetViewQuerySchema } from "../schemas/google-street-view.schema";
-import { GoogleStreetViewService } from "../services/google-street-view.service";
+import { GoogleStreetViewService, withStreetViewEmbedUrl } from "../services/google-street-view.service";
 
 export async function getGoogleStreetViewMetadata(request: FastifyRequest, reply: FastifyReply) {
   if (env.PROPERTY_DATA_INTERNAL_TOKEN) {
@@ -14,5 +14,6 @@ export async function getGoogleStreetViewMetadata(request: FastifyRequest, reply
   }
   const query = googleStreetViewQuerySchema.parse(request.query);
   const result = await new GoogleStreetViewService(request.server.prisma).getMetadata(query);
-  return reply.send(successResponse(result, "Street View metadata loaded"));
+  reply.header("Cache-Control", "private, no-store");
+  return reply.send(successResponse(withStreetViewEmbedUrl(result, query), "Street View metadata loaded"));
 }

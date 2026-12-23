@@ -3,6 +3,7 @@ import { z } from "zod";
 import type {
   MatrixianTransactionListItem,
   MatrixianTransactionSnapshot,
+  MatrixianTransactionLookup,
 } from "../../types/matrixian-transaction";
 
 const listItemSchema = z.object({
@@ -27,6 +28,7 @@ const detailResponseSchema = z.object({
     postalCode: z.union([z.string(), z.number()]),
     houseNumber: z.union([z.string(), z.number()]),
     houseLetter: z.string().nullable().optional(),
+    houseNumberExt: z.string().nullable().optional(),
     transportDate: z.string().nullable().optional(),
     transactionPrice: z.union([z.string(), z.number()]).nullable().optional(),
     transactionPriceIndexed: z.union([z.string(), z.number()]).nullable().optional(),
@@ -54,17 +56,53 @@ function text(value: unknown): string | null {
 }
 
 function number(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
   if (typeof value === "string" && value.trim()) {
     const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   }
   return null;
 }
 
 function dateTime(value: string): number | null {
-  const parsed = Date.parse(value);
+  const normalized = value.replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+  const parsed = Date.parse(normalized);
   return Number.isNaN(parsed) ? null : parsed;
+}
+
+function normalizedDate(value: string): string | null {
+  const timestamp = dateTime(value);
+  return timestamp === null ? null : new Date(timestamp).toISOString().slice(0, 10);
+}
+
+export function assertTransactionAddress(snapshot: MatrixianTransactionSnapshot, lookup: MatrixianTransactionLookup) {
+  const canonical = (value: string | null | undefined) => (value ?? "").replace(/\s/g, "").toUpperCase();
+  if (canonical(snapshot.address.postalCode) !== canonical(lookup.postalCode) ||
+      canonical(snapshot.address.houseNumber) !== canonical(lookup.houseNumber) ||
+      canonical(snapshot.address.houseLetter) !== canonical(lookup.houseLetter) ||
+      canonical(snapshot.address.houseNumberExtension) !== canonical(lookup.houseNumberExtension)) {
+    throw new MatrixianTransactionsPayloadError("Matrixian transaction address did not match the requested property.");
+  }
+}
+
+const snapshotSchema = z.object({
+  source: z.literal("matrixian"),
+  address: z.object({
+    postalCode: z.string().min(1), houseNumber: z.string().min(1),
+    houseLetter: z.string().nullable(), houseNumberExtension: z.string().nullable(),
+  }),
+  transaction: z.object({
+    transactionId: z.string().min(1),
+    transportDate: z.string().refine(value => dateTime(value) !== null).nullable(),
+    price: z.number().finite().positive().nullable(), indexedPrice: z.number().finite().positive().nullable(),
+    ownershipSituation: z.string().nullable(), isFamilyTransaction: z.boolean().nullable(),
+    hasTenant: z.boolean().nullable(), isErfpacht: z.boolean().nullable(), hasAdditionalParcels: z.boolean().nullable(),
+  }),
+});
+
+export function parseTransactionSnapshot(value: unknown): MatrixianTransactionSnapshot | null {
+  const parsed = snapshotSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 /** Selects locally, so only this one transaction is ever sent to the detail API. */
@@ -91,7 +129,7 @@ export function selectLatestMatrixianTransaction(raw: unknown): MatrixianTransac
 
   return {
     transactionId: latest.transactionId,
-    transportDate: latest.transportDate,
+    transportDate: normalizedDate(latest.transportDate)!,
     postalCode: text(latest.postalCode),
     houseNumber: text(latest.houseNumber),
     houseLetter: text(latest.houseLetter),
@@ -113,18 +151,22 @@ export function normalizeMatrixianTransactionDetail(
     );
   }
   const detail = parsed.data.data;
+  const transportDate = text(detail.transportDate) ?? listItem.transportDate;
+  if (!normalizedDate(transportDate)) {
+    throw new MatrixianTransactionsPayloadError("Matrixian transaction detail contained an invalid transport date.");
+  }
 
   return {
     source: "matrixian",
     address: {
-      postalCode: text(detail.postalCode) ?? listItem.postalCode ?? "",
+      postalCode: (text(detail.postalCode) ?? listItem.postalCode ?? "").replace(/\s/g, "").toUpperCase(),
       houseNumber: text(detail.houseNumber) ?? listItem.houseNumber ?? "",
       houseLetter: text(detail.houseLetter) ?? listItem.houseLetter,
-      houseNumberExtension: listItem.houseNumberExtension,
+      houseNumberExtension: text(detail.houseNumberExt) ?? listItem.houseNumberExtension,
     },
     transaction: {
       transactionId: detail.transactionId,
-      transportDate: text(detail.transportDate) ?? listItem.transportDate,
+      transportDate: normalizedDate(transportDate),
       price: number(detail.transactionPrice),
       indexedPrice: number(detail.transactionPriceIndexed),
       ownershipSituation: text(detail.ownershipSituation),

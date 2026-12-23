@@ -31,7 +31,7 @@ export class GoogleStreetViewService {
   constructor(private readonly prisma: PrismaClient) {}
 
   async getMetadata(input: GoogleStreetViewQuery): Promise<StreetViewMetadata> {
-    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY?.trim();
     if (!apiKey) return unavailable(false, null);
 
     const property = await this.prisma.property.findUnique({ where: { bagVboId: input.bagVboId } });
@@ -59,7 +59,7 @@ export class GoogleStreetViewService {
     let raw: unknown = null;
     let metadata: StreetViewMetadata;
     try {
-      const response = await fetch(url, { headers: { accept: "application/json" } });
+      const response = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
       raw = await response.json().catch(() => null);
       metadata = normalize(raw, response.ok);
     } catch {
@@ -124,6 +124,24 @@ export class GoogleStreetViewService {
       });
     });
   }
+}
+
+/** Build at response time, never store a credential-bearing URL in snapshots. */
+export function withStreetViewEmbedUrl(metadata: StreetViewMetadata, input: GoogleStreetViewQuery) {
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY?.trim();
+  let streetViewEmbedUrl: string | null = null;
+  if (apiKey && metadata.configured && metadata.available) {
+    const url = new URL("https://www.google.com/maps/embed/v1/streetview");
+    url.searchParams.set("key", apiKey);
+    if (metadata.panoramaId) url.searchParams.set("pano", metadata.panoramaId);
+    // Location remains a fallback when Google's imagery refresh invalidates a
+    // stored panorama ID. The Embed API does not support the metadata 'source'.
+    url.searchParams.set("location", `${input.latitude},${input.longitude}`);
+    url.searchParams.set("fov", "75");
+    url.searchParams.set("pitch", "0");
+    streetViewEmbedUrl = url.toString();
+  }
+  return { ...metadata, streetViewEmbedUrl };
 }
 
 function normalize(raw: unknown, requestSucceeded: boolean): StreetViewMetadata {

@@ -1,12 +1,14 @@
-import { PrismaClient, PropertyDataSource, PropertySourceCallStatus } from "@prisma/client";
+import { PrismaClient, PropertyDataSource, PropertySourceCallStatus, PropertySourceCallType } from "@prisma/client";
 
 import { env } from "../config/env";
 import {
   normalizeMatrixianTransactionDetail,
   selectLatestMatrixianTransaction,
+  assertTransactionAddress,
+  parseTransactionSnapshot,
 } from "../integrations/matrixian/transactions-normalizer";
 import { MatrixianTransactionsClient } from "../integrations/matrixian/matrixian-transactions-client";
-import type { MatrixianTransactionLookup, MatrixianTransactionSnapshot } from "../types/matrixian-transaction";
+import type { MatrixianTransactionLookup } from "../types/matrixian-transaction";
 import { MatrixianTransactionsArchiveService } from "./matrixian-transactions-archive.service";
 
 export type LastSaleReportLookup = MatrixianTransactionLookup;
@@ -44,6 +46,7 @@ export class LastSaleReportDataService {
           // This endpoint returns the indexed price but no index valuation date.
           indexedPurchaseValuationDate: null,
         },
+        transaction: snapshot.transaction,
       },
       sources: {
         transactions: {
@@ -68,6 +71,7 @@ export class LastSaleReportDataService {
     // Deliberately one detail call: only the locally selected newest transaction.
     const detail = await this.matrixian.getTransactionDetail(latest.transactionId);
     const snapshot = normalizeMatrixianTransactionDetail(latest, detail.rawResponse);
+    assertTransactionAddress(snapshot, input);
     const archived = await new MatrixianTransactionsArchiveService(this.prisma).archive({
       lookup: input,
       rawListResponse: list.rawResponse,
@@ -110,13 +114,18 @@ export class LastSaleReportDataService {
         // purchasing the new two-step lookup for a property we have stored.
         sourceProduct: { in: ["transactions-detail", "mx-transaction-finder"] },
         status: PropertySourceCallStatus.SUCCESS,
+        // Local sample seeds are MANUAL_IMPORT and must never become live data.
+        callType: PropertySourceCallType.LIVE_PAID,
+        completedAt: { gte: new Date(Date.now() - env.MATRIXIAN_TRANSACTIONS_CACHE_DAYS * 86_400_000) },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
         sourceSnapshot: { isNot: null },
       },
       include: { sourceSnapshot: true },
       orderBy: { completedAt: "desc" },
     });
-    const snapshot = sourceCall?.sourceSnapshot?.normalizedPayload;
-    if (!snapshot || !isTransactionSnapshot(snapshot)) return null;
+    const snapshot = parseTransactionSnapshot(sourceCall?.sourceSnapshot?.normalizedPayload);
+    if (!snapshot || !sourceCall) return null;
+    assertTransactionAddress(snapshot, input);
 
     return {
       snapshot,
@@ -151,15 +160,4 @@ export class LastSaleReportDataService {
         null,
     };
   }
-
-}
-
-function isTransactionSnapshot(value: unknown): value is MatrixianTransactionSnapshot {
-  return Boolean(
-    value &&
-      typeof value === "object" &&
-      !Array.isArray(value) &&
-      (value as { source?: unknown }).source === "matrixian" &&
-      "transaction" in value,
-  );
 }
